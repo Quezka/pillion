@@ -250,6 +250,7 @@ const MESSAGES: &[(&str, &str, &str)] = &[
     ("Slower", "Più lenta", "Медленнее"),
     ("Faster", "Più veloce", "Быстрее"),
     ("Speak to me", "Parlami", "Говорить со мной"),
+    ("Only through an earpiece", "Solo con l'auricolare", "Только через наушник"),
     ("What to tell me about", "Di cosa parlarmi", "О чём рассказывать"),
     ("Battery and range", "Batteria e autonomia", "Заряд и запас хода"),
     ("Consumption", "Consumi", "Расход"),

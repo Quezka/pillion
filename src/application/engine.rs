@@ -266,6 +266,8 @@ pub struct Settings {
     pub glass: bool,
     /// Start by itself and wait for the moped (Android's boot and Bluetooth broadcasts).
     pub autostart: bool,
+    /// speak only through a headset (bluetooth | wired): no voice from the phone's loudspeaker
+    pub earpiece_only: bool,
 }
 
 impl Default for Settings {
@@ -299,6 +301,7 @@ impl Default for Settings {
             warn_speeding: true,
             glass: true,
             autostart: true,
+            earpiece_only: true,
         }
     }
 }
@@ -352,7 +355,7 @@ impl Settings {
                     "bookmark={};{};{};{}\n",
                     b.kind.code(), b.place.at.0, b.place.at.1, b.place.full_name().replace('\n', " ")
                 )))
-                .chain([format!("limits={}\nspeeding={}\nglass={}\nautostart={}\n", flag(self.say_limits), flag(self.warn_speeding), flag(self.glass), flag(self.autostart))])
+                .chain([format!("limits={}\nspeeding={}\nglass={}\nautostart={}\nearpiece_only={}\n", flag(self.say_limits), flag(self.warn_speeding), flag(self.glass), flag(self.autostart), flag(self.earpiece_only))])
                 .collect::<String>(),
         )
     }
@@ -431,6 +434,7 @@ impl Settings {
                 "speeding" => s.warn_speeding = on,
                 "glass" => s.glass = on,
                 "autostart" => s.autostart = on,
+                "earpiece_only" => s.earpiece_only = on,
                 _ => {}
             }
         }
@@ -463,6 +467,8 @@ pub struct Trip {
 
 pub struct Engine {
     pub settings: Settings,
+    /// a headset is the audio output now (platform reports; true until told <- desktop never reports)
+    pub earpiece: bool,
     settings_path: Option<PathBuf>,
     pub link: Link,
     pub live: Option<Live>,
@@ -658,6 +664,7 @@ impl Engine {
             route_nearby: false,
             ride_off_since: None,
             call: CallState::Idle,
+            earpiece: true,
             was_ringing: false,
         }
     }
@@ -705,6 +712,15 @@ impl Engine {
             self.say_anyway(t("Bluetooth is off."), true);
         }
         self.bluetooth = state;
+    }
+
+    pub fn on_earpiece(&mut self, connected: bool) {
+        self.earpiece = connected;
+    }
+
+    pub fn set_earpiece_only(&mut self, on: bool) {
+        self.settings.earpiece_only = on;
+        self.save_settings();
     }
 
     pub fn enable_bluetooth(&mut self) {
@@ -773,7 +789,8 @@ impl Engine {
         self.spoken.truncate(LOG_LENGTH);
         // During a call only what can't wait is spoken over it.
         let on_a_call = self.call == CallState::OffHook;
-        if allowed && self.settings.voice_mode && (urgent || !on_a_call) {
+        let heard = !self.settings.earpiece_only || self.earpiece; // no earpiece -> no loudspeaker voice
+        if allowed && heard && self.settings.voice_mode && (urgent || !on_a_call) {
             self.push(Command::Speak { text, urgent });
         }
     }
@@ -2454,6 +2471,18 @@ mod tests {
         l.packs[0].remaining_ah = 16.0;
         feed(&mut e, &l);
         assert!(speech(&mut e).iter().any(|s| s.contains("per kilowatt hour")));
+    }
+
+    #[test]
+    fn no_earpiece_no_voice_unless_turned_off() {
+        let mut e = online();
+        speech(&mut e);
+        e.on_earpiece(false);
+        e.say("hello", false);
+        assert!(speech(&mut e).is_empty());
+        e.settings.earpiece_only = false;
+        e.say("hello", false);
+        assert_eq!(speech(&mut e), vec!["hello".to_string()]);
     }
 
     #[test]

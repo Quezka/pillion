@@ -159,6 +159,7 @@ fn handle_event(e: &mut Engine, message: &str) {
                 e.on_tile_failed((z, x, y));
             }
         }
+        ["earpiece", on] => e.on_earpiece(*on == "1"),
         ["system", language, dark] => e.on_system(Lang::from_code(language), *dark == "1"),
         ["bt", state] => e.on_bluetooth(match *state {
             "off" => BluetoothState::Off,

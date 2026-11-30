@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.11.0] - 2026-11-30
+
+- **Quiet without an earpiece.** Pillion only speaks when a headset (Bluetooth or wired) is connected, so it never talks out of the phone's loudspeaker. Turn off "Only through an earpiece" under Speak to me to hear it anyway. "Test your earpiece" still plays.
+
 ## [0.10.0] - 2026-11-16
 
 - **Range calculator** (Moped tab › Range): set how far you're going, and whether it's there and back, to see if the battery gets you there with charge to spare and how much you'll have left on arrival. It also says how long to charge for the trip. With the moped off, set the charge yourself.

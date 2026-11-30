@@ -19,6 +19,9 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.media.session.MediaSession;
@@ -151,8 +154,31 @@ public class RideService extends Service {
         setPower("look");
         registerReceiver(phoneState, new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED));
         startEarpieceButton();
+        watchEarpiece();
         main.post(pump);
         main.post(everySecond);
+    }
+
+    /** Tells the engine whether a headset is the audio output: without one Pillion stays quiet (setting). */
+    private void watchEarpiece() {
+        AudioManager audio = getSystemService(AudioManager.class);
+        Runnable report = () -> {
+            boolean any = false;
+            for (AudioDeviceInfo d : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                int t = d.getType();
+                if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                        || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26 /* TYPE_BLE_HEADSET, API 31 */) {
+                    any = true;
+                }
+            }
+            Native.event("earpiece", any ? "1" : "0");
+        };
+        report.run();
+        audio.registerAudioDeviceCallback(new AudioDeviceCallback() {
+            @Override public void onAudioDevicesAdded(AudioDeviceInfo[] added) { report.run(); }
+            @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] removed) { report.run(); }
+        }, main);
     }
 
     private void enterForeground() {

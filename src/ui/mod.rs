@@ -656,6 +656,10 @@ impl CompanionApp {
             if m3::switch_row(ui, th, t("Speak to me"), on) {
                 engine.set_voice_mode(!on);
             }
+            let only = engine.settings.earpiece_only;
+            if m3::switch_row(ui, th, t("Only through an earpiece"), only) {
+                engine.set_earpiece_only(!only);
+            }
             ui.add_space(4.0);
             if m3::button(ui, th, t("Test your earpiece"), Some("hearing"), Kind::Tonal, 46.0) {
                 engine.test_voice();
