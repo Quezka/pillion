@@ -153,8 +153,7 @@ public class RideService extends Service {
         Native.event("dir", getFilesDir().getAbsolutePath());
         setPower("look");
         registerReceiver(phoneState, new IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED));
-        startEarpieceButton();
-        watchEarpiece();
+        watchEarpiece(); // the engine then turns the button session on with headphones + moped (command "media")
         main.post(pump);
         main.post(everySecond);
     }
@@ -243,8 +242,19 @@ public class RideService extends Service {
         }
     }
 
-    /** The earpiece's button asks for a spoken status report. */
-    private void startEarpieceButton() {
+    /** The earpiece's button asks for a spoken status report: only while headphones + moped are on (engine decides). */
+    private void setEarpieceButton(boolean on) {
+        if (!on) {
+            if (media != null) {
+                media.setActive(false);
+                media.release();
+                media = null;
+            }
+            return;
+        }
+        if (media != null) {
+            return;
+        }
         media = new MediaSession(this, "ride");
         media.setCallback(new MediaSession.Callback() {
             @Override
@@ -374,6 +384,9 @@ public class RideService extends Service {
                 break;
             case "power":
                 setPower(f[1]);
+                break;
+            case "media":
+                setEarpieceButton("1".equals(f[1]));
                 break;
             case "wait_for":
                 ble.waitFor(f[1]);
