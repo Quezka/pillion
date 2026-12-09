@@ -93,6 +93,9 @@ pub enum Command {
     OpenAppSettings,
     /// Start by itself (after boot, update, Bluetooth on): Android keeps this in its own preferences.
     SetAutostart(bool),
+    /// The earpiece button session: on only while headphones are connected and the moped is on (or the demo runs),
+    /// so Pillion never takes the media buttons from music the rest of the time.
+    MediaButton(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -469,6 +472,8 @@ pub struct Engine {
     pub settings: Settings,
     /// a headset is the audio output now (platform reports; true until told <- desktop never reports)
     pub earpiece: bool,
+    /// What the phone was last told about the media button session.
+    media_button: bool,
     settings_path: Option<PathBuf>,
     pub link: Link,
     pub live: Option<Live>,
@@ -665,6 +670,7 @@ impl Engine {
             ride_off_since: None,
             call: CallState::Idle,
             earpiece: true,
+            media_button: false,
             was_ringing: false,
         }
     }
@@ -716,6 +722,16 @@ impl Engine {
 
     pub fn on_earpiece(&mut self, connected: bool) {
         self.earpiece = connected;
+        self.sync_media_button();
+    }
+
+    /// Media session on only with headphones + moped on (or demo); a command only when it changes.
+    fn sync_media_button(&mut self) {
+        let want = self.earpiece && (self.link == Link::Online || self.demo_active);
+        if want != self.media_button {
+            self.media_button = want;
+            self.push(Command::MediaButton(want));
+        }
     }
 
     pub fn set_earpiece_only(&mut self, on: bool) {
@@ -764,6 +780,7 @@ impl Engine {
     fn set_link(&mut self, link: Link) {
         self.link = link;
         self.link_since = self.now;
+        self.sync_media_button();
     }
 
     fn next_counter(&mut self) -> u8 {
@@ -1937,6 +1954,7 @@ impl Engine {
     pub fn stop_demo(&mut self) {
         self.demo = None;
         self.demo_active = false;
+        self.sync_media_button();
         self.vehicle = None;
         self.battery_records.clear();
         self.live = None;
@@ -2046,7 +2064,7 @@ mod tests {
     fn next_command(e: &mut Engine) -> Option<Command> {
         loop {
             match e.poll_command() {
-                Some(Command::SetPower(_) | Command::Fetch { .. }) => continue,
+                Some(Command::SetPower(_) | Command::Fetch { .. } | Command::MediaButton(_)) => continue,
                 other => return other,
             }
         }
@@ -2055,6 +2073,34 @@ mod tests {
     use crate::protocol::{build_frame, build_live_frame, Pack};
 
     const CODE: &str = "ABCDEFGHIJKLMN123456";
+
+    fn media_commands(e: &mut Engine) -> Vec<bool> {
+        let mut out = Vec::new();
+        while let Some(c) = e.poll_command() {
+            if let Command::MediaButton(on) = c {
+                out.push(on);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn media_button_only_with_headphones_and_moped_on() {
+        let mut e = Engine::new();
+        e.on_earpiece(false);
+        assert!(media_commands(&mut e).is_empty());
+        e.start_demo(); // moped on, no headphones
+        assert!(media_commands(&mut e).is_empty());
+        e.on_earpiece(true);
+        assert_eq!(media_commands(&mut e), vec![true]);
+        e.on_earpiece(true); // same: no repeat
+        assert!(media_commands(&mut e).is_empty());
+        e.on_earpiece(false);
+        assert_eq!(media_commands(&mut e), vec![false]);
+        e.on_earpiece(true);
+        e.stop_demo(); // moped off
+        assert_eq!(media_commands(&mut e), vec![true, false]);
+    }
 
     fn pack(percent: u8, full: f32) -> Pack {
         Pack {

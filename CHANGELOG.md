@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.11.1] - 2026-12-09
+
+- **Music controls left alone.** Pillion only takes the headphone button (for the spoken status report) while headphones are connected and the moped is on. The rest of the time your music app keeps its play/pause button and lock-screen controls.
+
 ## [0.11.0] - 2026-11-30
 
 - **Quiet without an earpiece.** Pillion only speaks when a headset (Bluetooth or wired) is connected, so it never talks out of the phone's loudspeaker. Turn off "Only through an earpiece" under Speak to me to hear it anyway. "Test your earpiece" still plays.
