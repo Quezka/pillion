@@ -261,6 +261,10 @@ impl CompanionApp {
             "route" => Screen::Route,
             "voice" => Screen::Voice,
             "moped" => Screen::Moped,
+            "range" => {
+                self.model.select(Focus::Range);
+                Screen::Moped
+            }
             "alerts" => Screen::Alerts,
             "settings" => Screen::Settings,
             _ => Screen::Ride,

@@ -19,7 +19,7 @@ jobs:
       - name: Shots
         run: |
           mkdir -p shots
-          for tab in ride route voice moped alerts settings; do
+          for tab in ride route voice moped range alerts settings; do
             for look in light dark; do
               timeout 120 xvfb-run -a -s "-screen 0 1280x1024x24" ./target/debug/pillion --tab $tab --appearance $look --screenshot "shots/$tab-$look.png" || true
             done
