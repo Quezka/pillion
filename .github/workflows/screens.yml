@@ -1,0 +1,31 @@
+name: screens
+
+# Desktop preview screenshots of every tab (demo ride), light and dark, on every branch push.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libasound2-dev libdbus-1-dev
+      - run: cargo test -q --lib
+      - run: cargo build -q
+      - name: Shots
+        run: |
+          mkdir -p shots
+          for tab in ride route voice moped range alerts settings; do
+            for look in light dark; do
+              timeout 120 xvfb-run -a -s "-screen 0 1280x1024x24" ./target/debug/pillion --tab $tab --appearance $look --screenshot "shots/$tab-$look.png" || true
+            done
+          done
+          ls shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pillion-screens
+          path: shots

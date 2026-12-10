@@ -38,6 +38,13 @@ fn main() -> eframe::Result {
     let engine = Arc::new(Mutex::new(Engine::new()));
     if let Ok(mut e) = engine.lock() {
         e.start_demo();
+        // A few made-up past rides, so the Rides list has something to show in the preview.
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        e.settings.rides = vec![
+            pillion::application::engine::PastRide { ended_unix: now - 3_600, km: 6.4, kwh: 0.21, minutes: 17 },
+            pillion::application::engine::PastRide { ended_unix: now - 90_000, km: 12.8, kwh: 0.44, minutes: 31 },
+            pillion::application::engine::PastRide { ended_unix: now - 260_000, km: 3.1, kwh: 0.09, minutes: 9 },
+        ];
         match appearance.as_deref() {
             Some("light") => e.settings.appearance = Appearance::Light,
             Some("dark") => e.settings.appearance = Appearance::Dark,
