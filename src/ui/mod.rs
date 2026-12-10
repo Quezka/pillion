@@ -990,6 +990,42 @@ impl CompanionApp {
                 ]);
             }
         });
+        ui.add_space(10.0);
+        Self::past_rides(ui, engine, th);
+    }
+
+    /// The last finished rides: when, how far, how long, how much energy.
+    fn past_rides(ui: &mut Ui, engine: &Engine, th: &Tokens) {
+        m3::card(ui, th, |ui| {
+            m3::title(ui, th, t("Past rides"));
+            if engine.settings.rides.is_empty() {
+                m3::small(ui, th, t("Your rides show up here after you switch the moped off."));
+                return;
+            }
+            let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64) / 86_400;
+            for ride in engine.settings.rides.iter().take(10) {
+                let days = today - ride.ended_unix / 86_400;
+                let when = match days {
+                    i64::MIN..=0 => t("Today").to_string(),
+                    1 => t("Yesterday").to_string(),
+                    n => tf("{} days ago", &[&n]),
+                };
+                let mut detail = tf("{} min", &[&ride.minutes]);
+                if ride.kwh > 0.01 && ride.km >= 1.0 {
+                    detail = format!("{detail} · {}", tf("{} km/kWh", &[&format!("{:.0}", ride.km / ride.kwh)]));
+                }
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(text(when, 16.0, th.text, Weight::Bold));
+                        m3::small(ui, th, &detail);
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(text(tf("{} km", &[&format!("{:.1}", ride.km)]), 20.0, th.text, Weight::Bold));
+                    });
+                });
+            }
+        });
     }
 
     fn batteries_panel(ui: &mut Ui, engine: &Engine, th: &Tokens) {

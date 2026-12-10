@@ -271,7 +271,22 @@ pub struct Settings {
     pub autostart: bool,
     /// speak only through a headset (bluetooth | wired): no voice from the phone's loudspeaker
     pub earpiece_only: bool,
+    /// The last finished rides, newest first, for the Rides list on the Moped tab.
+    pub rides: Vec<PastRide>,
 }
+
+/// One finished ride, as the Rides list shows it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PastRide {
+    /// When it ended, in seconds since 1970 (UTC).
+    pub ended_unix: i64,
+    pub km: f64,
+    pub kwh: f64,
+    pub minutes: u32,
+}
+
+/// How many finished rides are kept.
+pub const RIDES_KEPT: usize = 30;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -305,6 +320,7 @@ impl Default for Settings {
             glass: true,
             autostart: true,
             earpiece_only: true,
+            rides: Vec::new(),
         }
     }
 }
@@ -358,6 +374,7 @@ impl Settings {
                     "bookmark={};{};{};{}\n",
                     b.kind.code(), b.place.at.0, b.place.at.1, b.place.full_name().replace('\n', " ")
                 )))
+                .chain(self.rides.iter().map(|r| format!("ride={};{:.3};{:.4};{}\n", r.ended_unix, r.km, r.kwh, r.minutes)))
                 .chain([format!("limits={}\nspeeding={}\nglass={}\nautostart={}\nearpiece_only={}\n", flag(self.say_limits), flag(self.warn_speeding), flag(self.glass), flag(self.autostart), flag(self.earpiece_only))])
                 .collect::<String>(),
         )
@@ -438,6 +455,14 @@ impl Settings {
                 "glass" => s.glass = on,
                 "autostart" => s.autostart = on,
                 "earpiece_only" => s.earpiece_only = on,
+                "ride" => {
+                    let parts: Vec<&str> = value.split(';').collect();
+                    if let [end, km, kwh, minutes] = parts[..] {
+                        if let (Ok(ended_unix), Ok(km), Ok(kwh), Ok(minutes)) = (end.parse(), km.parse(), kwh.parse(), minutes.parse()) {
+                            s.rides.push(PastRide { ended_unix, km, kwh, minutes });
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -466,6 +491,8 @@ pub struct Trip {
     pub km: f64,
     pub kwh: f64,
     next_consumption_km: f64,
+    /// Engine time when the ride started, for its length in minutes.
+    started_at: f64,
 }
 
 pub struct Engine {
@@ -1134,6 +1161,7 @@ impl Engine {
                 km: 0.0,
                 kwh: 0.0,
                 next_consumption_km: CONSUMPTION_EVERY_KM,
+                started_at: self.now,
             };
         }
         if let Some(start_odometer) = self.trip.start_odometer_m {
@@ -1975,6 +2003,13 @@ impl Engine {
     fn bank_ride(&mut self) {
         self.settings.total_km += self.trip.km;
         self.settings.total_kwh += self.trip.kwh;
+        // Rides shorter than 100 m (switching on in the garage) aren't worth a line in the list.
+        if self.trip.km >= 0.1 {
+            let ended_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+            let minutes = ((self.now - self.trip.started_at).max(0.0) / 60.0).round() as u32;
+            self.settings.rides.insert(0, PastRide { ended_unix, km: self.trip.km, kwh: self.trip.kwh, minutes });
+            self.settings.rides.truncate(RIDES_KEPT);
+        }
         self.save_settings();
     }
 
@@ -2565,6 +2600,16 @@ mod tests {
         e.settings.voice_mode = true;
         e.speak_status();
         assert_eq!(speech(&mut e).len(), 1);
+    }
+
+    #[test]
+    fn finished_rides_are_kept_and_saved() {
+        let mut s = Settings::default();
+        s.rides.push(PastRide { ended_unix: 1_765_000_000, km: 4.25, kwh: 0.15, minutes: 12 });
+        let back = Settings::from_text(&s.to_text());
+        assert_eq!(back.rides.len(), 1);
+        assert!((back.rides[0].km - 4.25).abs() < 0.001);
+        assert_eq!(back.rides[0].minutes, 12);
     }
 
     #[test]

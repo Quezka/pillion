@@ -14,6 +14,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libxkbcommon-x11-0 libxkbcommon-dev libwayland-dev libasound2-dev libdbus-1-dev
+      - run: cargo test -q --lib
       - run: cargo build -q
       - name: Shots
         run: |
