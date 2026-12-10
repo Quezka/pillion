@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.12.0] - 2026-12-10
+
+- **Past rides.** The Moped tab's Range page lists your last rides: when, how far, how long, and the km/kWh for rides over a kilometre. Pillion keeps the last 30.
+
 ## [0.11.1] - 2026-12-09
 
 - **Music controls left alone.** Pillion only takes the headphone button (for the spoken status report) while headphones are connected and the moped is on. The rest of the time your music app keeps its play/pause button and lock-screen controls.
